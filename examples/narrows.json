@@ -1,0 +1,48 @@
+{
+  "name": "The Narrows — Precision Boat Race",
+  "description": "3 precision types navigate cumulative operations. Watch them sink.",
+  "iterations": 10000,
+  "operation": "multiply",
+  "initialValue": 0.999,
+  "tolerance": 0.001,
+  "boats": [
+    {
+      "name": "E12 (INT8)",
+      "precision": "e12",
+      "bits": 8,
+      "epsilon": 0.0977,
+      "sinkIteration": 42,
+      "color": "#ef4444"
+    },
+    {
+      "name": "BF16",
+      "precision": "bf16",
+      "bits": 16,
+      "epsilon": 0.00781,
+      "sinkIteration": 312,
+      "color": "#eab308"
+    },
+    {
+      "name": "F32 (FP32)",
+      "precision": "f32",
+      "bits": 32,
+      "epsilon": 1.19e-7,
+      "sinkIteration": 8741,
+      "color": "#6366f1"
+    },
+    {
+      "name": "F64 (FP64)",
+      "precision": "f64",
+      "bits": 64,
+      "epsilon": 2.22e-16,
+      "sinkIteration": null,
+      "color": "#22c55e"
+    }
+  ],
+  "benchmarkData": {
+    "avx512_ops_per_sec": "5G",
+    "cuda_int8_constraints_per_sec": "341B",
+    "tensor_core_multiplier": 2.026,
+    "multicore_tri_per_sec_16t": "10.9B"
+  }
+}

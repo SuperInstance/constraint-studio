@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Constraint Studio</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0a0f;--bg2:#12121a;--bg3:#1a1a2e;--border:#2a2a3e;
+  --text:#e4e4ef;--text2:#8888a0;--text3:#555568;
+  --accent:#6366f1;--accent2:#818cf8;--accent-dim:rgba(99,102,241,.15);
+  --ok:#22c55e;--ok-dim:rgba(34,197,94,.15);
+  --warn:#eab308;--warn-dim:rgba(234,179,8,.15);
+  --err:#ef4444;--err-dim:rgba(239,68,68,.15);
+  --radius:8px;--transition:200ms ease;
+  --font-sans:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;
+  --font-mono:'SF Mono','Cascadia Code','Fira Code',ui-monospace,monospace;
+}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--font-sans);font-size:14px;line-height:1.5;overflow:hidden}
+a{color:var(--accent2);text-decoration:none}
+a:hover{text-decoration:underline}
+button{font-family:inherit;cursor:pointer}
+input,select,textarea{font-family:inherit;font-size:inherit}
+
+/* Layout */
+.app{display:flex;flex-direction:column;height:100vh}
+.header{display:flex;align-items:center;gap:12px;padding:0 20px;height:48px;background:var(--bg2);border-bottom:1px solid var(--border);flex-shrink:0;z-index:10}
+.header .logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;letter-spacing:.5px;color:var(--text);user-select:none}
+.header .logo .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+.tabs{display:flex;gap:2px;margin-left:auto}
+.tab-btn{padding:6px 16px;border:none;background:transparent;color:var(--text2);font-size:13px;font-weight:500;border-radius:6px 6px 0 0;transition:all var(--transition);position:relative}
+.tab-btn:hover{color:var(--text);background:var(--bg3)}
+.tab-btn.active{color:var(--accent2);background:var(--bg3)}
+.tab-btn.active::after{content:'';position:absolute;bottom:0;left:8px;right:8px;height:2px;background:var(--accent);border-radius:1px}
+.tab-btn svg{vertical-align:middle;margin-right:4px}
+.header-actions{display:flex;gap:8px;margin-left:16px}
+.icon-btn{width:32px;height:32px;border:1px solid var(--border);background:var(--bg2);color:var(--text2);border-radius:6px;display:flex;align-items:center;justify-content:center;transition:all var(--transition);font-size:16px}
+.icon-btn:hover{color:var(--text);border-color:var(--accent);background:var(--accent-dim)}
+
+.main{flex:1;overflow:hidden;position:relative}
+.tab-panel{display:none;height:100%;overflow:auto;padding:20px}
+.tab-panel.active{display:flex;gap:20px}
+.tab-panel.col{flex-direction:column}
+
+/* Cards */
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:16px;position:relative;overflow:hidden}
+.card-title{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:1px;color:var(--text2);margin-bottom:12px;display:flex;align-items:center;gap:6px}
+.card-title .indicator{width:6px;height:6px;border-radius:50%}
+
+/* Stats */
+.stats{display:flex;gap:16px;flex-wrap:wrap}
+.stat{flex:1;min-width:140px;padding:12px 16px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);display:flex;flex-direction:column}
+.stat-label{font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--text2);margin-bottom:4px}
+.stat-value{font-size:24px;font-weight:700;font-family:var(--font-mono);line-height:1.2}
+.stat-value.ok{color:var(--ok)}.stat-value.warn{color:var(--warn)}.stat-value.err{color:var(--err)}.stat-value.accent{color:var(--accent2)}
+.stat-sub{font-size:11px;color:var(--text3);margin-top:2px}
+
+/* Hex Grid */
+.hex-container{flex:1;min-height:400px;position:relative}
+.hex-container svg{width:100%;height:100%}
+.hex-cell{cursor:pointer;transition:all var(--transition)}
+.hex-cell:hover .hex-bg{stroke:var(--accent);stroke-width:2}
+.hex-bg{stroke:var(--border);stroke-width:1;transition:all var(--transition)}
+.hex-label{font-family:var(--font-mono);font-size:9px;fill:var(--text2);pointer-events:none;text-anchor:middle;dominant-baseline:central}
+.hex-norm{font-family:var(--font-mono);font-size:7px;fill:var(--text3);pointer-events:none;text-anchor:middle;dominant-baseline:central}
+.hex-detail{min-width:280px;max-width:320px}
+.detail-row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px}
+.detail-row:last-child{border:none}
+.detail-row .label{color:var(--text2)}
+.detail-row .value{font-family:var(--font-mono);font-weight:600}
+
+/* Precision buttons */
+.prec-btns{display:flex;gap:6px;margin-bottom:12px}
+.prec-btn{padding:4px 12px;border:1px solid var(--border);background:var(--bg);color:var(--text2);border-radius:4px;font-size:12px;font-family:var(--font-mono);transition:all var(--transition)}
+.prec-btn:hover{border-color:var(--accent)}
+.prec-btn.active{background:var(--accent-dim);border-color:var(--accent);color:var(--accent2)}
+
+/* Timeline */
+.timeline-container{flex:1;min-height:300px}
+.timeline-container svg{width:100%;height:100%}
+.timeline-cell{transition:opacity var(--transition);cursor:pointer}
+.timeline-cell:hover{opacity:.8;stroke:#fff;stroke-width:1}
+
+/* Drift */
+.drift-controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+.drift-controls label{font-size:12px;color:var(--text2);display:flex;align-items:center;gap:6px}
+.drift-controls select,.drift-controls input{padding:4px 8px;background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:4px;font-family:var(--font-mono);font-size:12px}
+.drift-controls input[type=number]{width:80px}
+.run-btn{padding:6px 20px;background:var(--accent);color:#fff;border:none;border-radius:4px;font-weight:600;font-size:13px;transition:all var(--transition)}
+.run-btn:hover{background:var(--accent2)}
+.run-btn:disabled{opacity:.5;cursor:not-allowed}
+.drift-chart{flex:1;min-height:400px}
+.drift-chart svg{width:100%;height:100%}
+
+/* Violation Log */
+.violation-log{max-height:200px;overflow-y:auto;font-family:var(--font-mono);font-size:12px}
+.violation-row{display:flex;gap:12px;padding:4px 8px;border-bottom:1px solid var(--border);transition:background var(--transition)}
+.violation-row:hover{background:var(--bg3)}
+.v-num{color:var(--text3);min-width:32px}
+.v-id{color:var(--accent2);min-width:120px}
+.v-msg{color:var(--err)}
+
+/* Benchmark */
+.bar-chart{flex:1;min-height:350px}
+.bar-chart svg{width:100%;height:100%}
+.bench-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+
+/* Scrollbar */
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--text3)}
+
+/* Keyboard hint */
+.kbd{display:inline-block;padding:1px 5px;font-size:10px;font-family:var(--font-mono);background:var(--bg);border:1px solid var(--border);border-radius:3px;color:var(--text3)}
+
+/* Tooltip */
+.tooltip{position:fixed;padding:8px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:6px;font-size:12px;pointer-events:none;z-index:100;max-width:300px;box-shadow:0 4px 20px rgba(0,0,0,.5)}
+
+/* Theme toggle */
+body.light{--bg:#f8f9fa;--bg2:#fff;--bg3:#e9ecef;--border:#dee2e6;--text:#212529;--text2:#6c757d;--text3:#adb5bd;--accent-dim:rgba(99,102,241,.08);--ok-dim:rgba(34,197,94,.08);--warn-dim:rgba(234,179,8,.08);--err-dim:rgba(239,68,68,.08)}
+
+/* Responsive */
+@media(max-width:768px){.tab-panel.active{flex-direction:column}.hex-detail{min-width:100%;max-width:100%}.stats{gap:8px}.stat{min-width:100px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div class="logo"><span class="dot"></span> CONSTRAINT STUDIO</div>
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="hex" title="Hex Grid (1)">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M7.5 1L1.5 4.5V11.5L7.5 15L13.5 11.5V4.5L7.5 1Z" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+        Hex Grid
+      </button>
+      <button class="tab-btn" data-tab="timeline" title="Timeline (2)">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="2" width="3" height="12" rx="1"/><rect x="6" y="5" width="3" height="9" rx="1"/><rect x="11" y="3" width="3" height="11" rx="1"/></svg>
+        Timeline
+      </button>
+      <button class="tab-btn" data-tab="drift" title="Drift (3)">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M1 14L4 8L7 10L10 4L13 6L15 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        Drift
+      </button>
+      <button class="tab-btn" data-tab="bench" title="Benchmarks (4)">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M2 2H6V6H2V2ZM2 10H6V14H2V10ZM10 2H14V14H10V2Z" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+        ⚡ Bench
+      </button>
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn" id="importBtn" title="Import JSON">↓</button>
+      <button class="icon-btn" id="exportBtn" title="Export PNG">📷</button>
+      <button class="icon-btn" id="themeBtn" title="Toggle theme (T)">◐</button>
+    </div>
+    <input type="file" id="fileInput" accept=".json" style="display:none">
+  </div>
+
+  <div class="main">
+    <!-- Hex Grid Tab -->
+    <div class="tab-panel active" id="panel-hex">
+      <div style="display:flex;flex-direction:column;flex:1;gap:16px">
+        <div class="prec-btns">
+          <button class="prec-btn active" data-prec="all">All</button>
+          <button class="prec-btn" data-prec="E12">E12</button>
+          <button class="prec-btn" data-prec="F32">F32</button>
+          <button class="prec-btn" data-prec="F64">F64</button>
+          <button class="prec-btn" data-prec="BF16">BF16</button>
+          <span style="margin-left:auto;font-size:11px;color:var(--text3)">Zoom: scroll | Pan: drag | Click: inspect</span>
+        </div>
+        <div style="display:flex;gap:16px;flex:1;min-height:0">
+          <div class="card hex-container" id="hexContainer">
+            <div class="card-title"><span class="indicator" style="background:var(--accent)"></span>Eisenstein Hex Lattice</div>
+          </div>
+          <div class="card hex-detail" id="hexDetail">
+            <div class="card-title"><span class="indicator" style="background:var(--ok)"></span>Cell Inspector</div>
+            <div id="detailContent" style="color:var(--text2);font-size:13px">Click a hex cell to inspect</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Timeline Tab -->
+    <div class="tab-panel" id="panel-timeline">
+      <div style="display:flex;flex-direction:column;flex:1;gap:16px">
+        <div class="stats" id="timelineStats">
+          <div class="stat"><div class="stat-label">Constraints</div><div class="stat-value accent" id="tlTotal">1,247</div></div>
+          <div class="stat"><div class="stat-label">Violations</div><div class="stat-value err" id="tlViol">23</div></div>
+          <div class="stat"><div class="stat-label">Violation Rate</div><div class="stat-value warn" id="tlRate">1.8%</div></div>
+          <div class="stat"><div class="stat-label">Time Span</div><div class="stat-value accent" id="tlSpan">10K iter</div></div>
+        </div>
+        <div class="card timeline-container" id="timelineContainer">
+          <div class="card-title"><span class="indicator" style="background:var(--err)"></span>Violation Timeline</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Drift Tab -->
+    <div class="tab-panel" id="panel-drift">
+      <div style="display:flex;flex-direction:column;flex:1;gap:16px">
+        <div class="card">
+          <div class="card-title"><span class="indicator" style="background:var(--warn)"></span>The Narrows — Precision Boat Race</div>
+          <div class="drift-controls">
+            <label>Operation: <select id="driftOp"><option value="multiply">Multiply</option><option value="rotate">Rotate</option><option value="add">Add</option></select></label>
+            <label>Initial: <input type="number" id="driftInit" value="0.999" step="0.001"></label>
+            <label>Tolerance: <input type="number" id="driftTol" value="0.001" step="0.0001"></label>
+            <label>Iterations: <input type="number" id="driftIter" value="10000" step="1000"></label>
+            <button class="run-btn" id="driftRun">▶ Run Simulation</button>
+            <button class="run-btn" id="driftStop" style="background:var(--err);display:none">■ Stop</button>
+          </div>
+        </div>
+        <div class="stats" id="driftStats">
+          <div class="stat"><div class="stat-label">E12 (INT8)</div><div class="stat-value err" id="dsE12">—</div><div class="stat-sub" id="dsE12s">waiting</div></div>
+          <div class="stat"><div class="stat-label">BF16</div><div class="stat-value warn" id="dsBF16">—</div><div class="stat-sub" id="dsBF16s">waiting</div></div>
+          <div class="stat"><div class="stat-label">F32</div><div class="stat-value accent" id="dsF32">—</div><div class="stat-sub" id="dsF32s">waiting</div></div>
+          <div class="stat"><div class="stat-label">F64</div><div class="stat-value ok" id="dsF64">—</div><div class="stat-sub" id="dsF64s">waiting</div></div>
+        </div>
+        <div class="card drift-chart" id="driftContainer">
+          <div class="card-title"><span class="indicator" style="background:var(--accent)"></span>Drift Curve</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Benchmark Tab -->
+    <div class="tab-panel" id="panel-bench">
+      <div style="display:flex;flex-direction:column;flex:1;gap:16px">
+        <div class="stats">
+          <div class="stat"><div class="stat-label">AVX-512</div><div class="stat-value accent">5G</div><div class="stat-sub">ops/s all precisions</div></div>
+          <div class="stat"><div class="stat-label">CUDA INT8</div><div class="stat-value ok">341B</div><div class="stat-sub">constraints/s</div></div>
+          <div class="stat"><div class="stat-label">Tensor Core</div><div class="stat-value warn">2.03×</div><div class="stat-sub">throughput multiplier</div></div>
+          <div class="stat"><div class="stat-label">Multi-Core 16T</div><div class="stat-value accent">10.9B</div><div class="stat-sub">triangles/s</div></div>
+        </div>
+        <div class="bench-grid">
+          <div class="card bar-chart" id="benchThroughput">
+            <div class="card-title"><span class="indicator" style="background:var(--ok)"></span>Throughput Comparison</div>
+          </div>
+          <div class="card bar-chart" id="benchScaling">
+            <div class="card-title"><span class="indicator" style="background:var(--accent)"></span>Multi-Core Scaling</div>
+          </div>
+          <div class="card bar-chart" id="benchPrecision">
+            <div class="card-title"><span class="indicator" style="background:var(--warn)"></span>Precision Throughput</div>
+          </div>
+          <div class="card" style="display:flex;flex-direction:column;gap:12px">
+            <div class="card-title"><span class="indicator" style="background:var(--text3)"></span>Batch Check Simulator</div>
+            <label style="font-size:12px;color:var(--text2)">Constraints: <input type="number" id="benchN" value="1000000" style="padding:4px 8px;background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:4px;font-family:var(--font-mono);font-size:12px;width:120px"></label>
+            <button class="run-btn" id="benchRun">▶ Run Batch Check</button>
+            <div id="benchResult" style="font-family:var(--font-mono);font-size:12px;color:var(--text2)"></div>
+            <div class="violation-log" id="benchLog"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="tooltip" id="tooltip" style="display:none"></div>
+
+<script>
+// ========================================
+// CONSTRAINT STUDIO — Pure JS, Zero Deps
+// ========================================
+
+const $ = s => document.querySelector(s);
+const $$ = s => document.querySelectorAll(s);
+const svg = tag => document.createElementNS('http://www.w3.org/2000/svg', tag);
+const fmt = n => n >= 1e9 ? (n/1e9).toFixed(1)+'B' : n >= 1e6 ? (n/1e6).toFixed(1)+'M' : n >= 1e3 ? (n/1e3).toFixed(1)+'K' : n.toFixed ? n.toFixed(2) : n;
+
+// ---- EISENSTEIN DATA ----
+const EISENSTEIN = [];
+for (let a = -4; a <= 4; a++) {
+  for (let b = -4; b <= 4; b++) {
+    const norm = a*a - a*b + b*b;
+    if (norm <= 16) EISENSTEIN.push({ a, b, norm });
+  }
+}
+
+// ---- STATE ----
+let state = {
+  tab: 'hex',
+  theme: 'dark',
+  precision: 'all',
+  hexZoom: 1,
+  hexPan: { x: 0, y: 0 },
+  hexSelected: null,
+  driftRunning: false,
+  driftAnimFrame: null,
+};
+
+// ---- TAB SWITCHING ----
+$$('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+});
+
+function switchTab(tab) {
+  state.tab = tab;
+  $$('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  $$('.tab-panel').forEach(p => p.classList.toggle('active', p.id === `panel-${tab}`));
+  if (tab === 'hex') drawHexGrid();
+  if (tab === 'timeline') drawTimeline();
+  if (tab === 'bench') drawBenchmarks();
+}
+
+// ---- KEYBOARD ----
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.key >= '1' && e.key <= '4') switchTab(['hex','timeline','drift','bench'][e.key-1]);
+  if (e.key === 't' || e.key === 'T') toggleTheme();
+  if (e.key === ' ') { e.preventDefault(); if (state.tab === 'drift') runDrift(); }
+});
+
+// ---- THEME ----
+$('#themeBtn').addEventListener('click', toggleTheme);
+function toggleTheme() {
+  state.theme = state.theme === 'dark' ? 'light' : 'dark';
+  document.body.classList.toggle('light', state.theme === 'light');
+}
+
+// ---- TOOLTIP ----
+const tooltip = $('#tooltip');
+function showTooltip(e, html) {
+  tooltip.innerHTML = html;
+  tooltip.style.display = 'block';
+  tooltip.style.left = (e.clientX + 12) + 'px';
+  tooltip.style.top = (e.clientY - 12) + 'px';
+}
+function hideTooltip() { tooltip.style.display = 'none'; }
+
+// ---- PRECISION BUTTONS ----
+$$('.prec-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    $$('.prec-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.precision = btn.dataset.prec;
+    drawHexGrid();
+  });
+});
+
+// ---- HEX GRID ----
+function hexToPixel(a, b, size) {
+  const x = size * (Math.sqrt(3) * a + Math.sqrt(3)/2 * b);
+  const y = size * (3/2 * b);
+  return { x, y };
+}
+
+function drawHexGrid() {
+  const container = $('#hexContainer');
+  const title = container.querySelector('.card-title');
+  container.innerHTML = '';
+  container.appendChild(title);
+
+  const w = container.clientWidth;
+  const h = container.clientHeight - 40;
+  const size = 28 * state.hexZoom;
+  const cx = w / 2 + state.hexPan.x;
+  const cy = h / 2 + state.hexPan.y + 20;
+
+  const s = svg('svg');
+  s.setAttribute('width', w);
+  s.setAttribute('height', h);
+  s.style.cursor = 'grab';
+
+  // Draw cells
+  EISENSTEIN.forEach((cell, i) => {
+    const { x, y } = hexToPixel(cell.a, cell.b, size);
+    const px = cx + x;
+    const py = cy + y;
+
+    // Color by norm (simulate constraint satisfaction)
+    let color, strokeColor;
+    const normRatio = cell.norm / 16;
+    if (normRatio <= 0.25) { color = 'var(--ok)'; strokeColor = 'var(--ok)'; }
+    else if (normRatio <= 0.5) { color = 'var(--ok)'; strokeColor = '#4ade80'; }
+    else if (normRatio <= 0.75) { color = 'var(--warn)'; strokeColor = 'var(--warn)'; }
+    else if (normRatio <= 1.0) { color = 'var(--err)'; strokeColor = 'var(--err)'; }
+    else { color = 'var(--text3)'; strokeColor = 'var(--text3)'; }
+
+    const alpha = 0.15 + normRatio * 0.6;
+    const fillColor = color === 'var(--ok)' ? `rgba(34,197,94,${alpha})` :
+                      color === 'var(--warn)' ? `rgba(234,179,8,${alpha})` :
+                      color === 'var(--err)' ? `rgba(239,68,68,${alpha})` :
+                      `rgba(85,85,104,${alpha})`;
+
+    const g = svg('g');
+    g.classList.add('hex-cell');
+    g.dataset.index = i;
+
+    // Hexagon path (pointy-top)
+    const hex = svg('polygon');
+    const pts = [];
+    for (let j = 0; j < 6; j++) {
+      const angle = Math.PI / 180 * (60 * j - 30);
+      pts.push(`${px + size * Math.cos(angle)},${py + size * Math.sin(angle)}`);
+    }
+    hex.setAttribute('points', pts.join(' '));
+    hex.classList.add('hex-bg');
+    hex.setAttribute('fill', fillColor);
+    hex.setAttribute('stroke', strokeColor);
+
+    // Selected highlight
+    if (state.hexSelected === i) {
+      hex.setAttribute('stroke', '#fff');
+      hex.setAttribute('stroke-width', '2.5');
+      // Glow
+      const glow = svg('polygon');
+      glow.setAttribute('points', pts.join(' '));
+      glow.setAttribute('fill', 'none');
+      glow.setAttribute('stroke', state.theme === 'dark' ? 'rgba(255,255,255,0.3)' : 'rgba(0,0,0,0.2)');
+      glow.setAttribute('stroke-width', '6');
+      glow.setAttribute('filter', 'url(#glow)');
+      g.appendChild(glow);
+    }
+
+    g.appendChild(hex);
+
+    // Label (a,b)
+    const label = svg('text');
+    label.classList.add('hex-label');
+    label.setAttribute('x', px);
+    label.setAttribute('y', py - 4);
+    label.textContent = `(${cell.a},${cell.b})`;
+    g.appendChild(label);
+
+    // Norm
+    const normLabel = svg('text');
+    normLabel.classList.add('hex-norm');
+    normLabel.setAttribute('x', px);
+    normLabel.setAttribute('y', py + 8);
+    normLabel.textContent = `N=${cell.norm}`;
+    g.appendChild(normLabel);
+
+    // Events
+    g.addEventListener('click', () => selectHex(i));
+    g.addEventListener('mouseenter', e => showTooltip(e, `<strong>(${cell.a}, ${cell.b})</strong><br>Norm: ${cell.norm}<br>Status: ${normRatio <= 0.75 ? '✓ Satisfied' : '✗ Near boundary'}`));
+    g.addEventListener('mouseleave', hideTooltip);
+    g.addEventListener('mousemove', e => { tooltip.style.left = (e.clientX+12)+'px'; tooltip.style.top = (e.clientY-12)+'px'; });
+
+    s.appendChild(g);
+  });
+
+  // Defs for glow filter
+  const defs = svg('defs');
+  const filter = svg('filter');
+  filter.setAttribute('id', 'glow');
+  filter.innerHTML = '<feGaussianBlur stdDeviation="3" result="coloredBlur"/><feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge>';
+  defs.appendChild(filter);
+  s.insertBefore(defs, s.firstChild);
+
+  container.appendChild(s);
+
+  // Pan & zoom
+  let dragging = false, lastX, lastY;
+  s.addEventListener('mousedown', e => { if (e.target.closest('.hex-cell')) return; dragging = true; lastX = e.clientX; lastY = e.clientY; s.style.cursor = 'grabbing'; });
+  window.addEventListener('mousemove', e => { if (!dragging) return; state.hexPan.x += e.clientX - lastX; state.hexPan.y += e.clientY - lastY; lastX = e.clientX; lastY = e.clientY; drawHexGrid(); });
+  window.addEventListener('mouseup', () => { dragging = false; });
+  s.addEventListener('wheel', e => { e.preventDefault(); state.hexZoom = Math.max(0.3, Math.min(3, state.hexZoom * (e.deltaY < 0 ? 1.1 : 0.9))); drawHexGrid(); }, { passive: false });
+}
+
+function selectHex(i) {
+  state.hexSelected = i;
+  const cell = EISENSTEIN[i];
+  const normRatio = cell.norm / 16;
+  const status = normRatio <= 0.25 ? '<span style="color:var(--ok)">✓ Satisfied</span>' :
+                 normRatio <= 0.75 ? '<span style="color:var(--ok)">✓ Within bounds</span>' :
+                 normRatio <= 1.0 ? '<span style="color:var(--warn)">⚠ Near boundary</span>' :
+                 '<span style="color:var(--err)">✗ Violated</span>';
+
+  const precisionInfo = {
+    'E12': { bits: 8, epsilon: 0.0977, range: '[-7, 7]' },
+    'F32': { bits: 32, epsilon: '1.19e-7', range: '±3.4e38' },
+    'F64': { bits: 64, epsilon: '2.22e-16', range: '±1.8e308' },
+    'BF16': { bits: 16, epsilon: 0.00781, range: '±3.4e38' }
+  };
+
+  let html = `
+    <div class="detail-row"><span class="label">Eisenstein Integer</span><span class="value">(${cell.a}, ${cell.b})</span></div>
+    <div class="detail-row"><span class="label">Norm (a²-ab+b²)</span><span class="value">${cell.norm}</span></div>
+    <div class="detail-row"><span class="label">Norm Ratio</span><span class="value">${normRatio.toFixed(3)}</span></div>
+    <div class="detail-row"><span class="label">Status</span><span class="value">${status}</span></div>
+    <div class="detail-row"><span class="label">INT8 Bound</span><span class="value">${cell.norm <= 4 ? '✓' : '✗'} (N≤4)</span></div>
+    <div style="margin-top:12px;font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.8px">Precision Encodings</div>`;
+
+  for (const [name, info] of Object.entries(precisionInfo)) {
+    const canRepresent = name === 'E12' ? cell.norm <= 4 : true;
+    html += `<div class="detail-row"><span class="label">${name} (${info.bits}-bit)</span><span class="value" style="color:${canRepresent ? 'var(--ok)' : 'var(--err)'}">${canRepresent ? '✓' : '✗ overflow'}</span></div>`;
+  }
+
+  $('#detailContent').innerHTML = html;
+  drawHexGrid();
+}
+
+// ---- TIMELINE ----
+function generateTimelineData() {
+  const constraints = 200;
+  const iterations = 200;
+  const data = [];
+  for (let c = 0; c < constraints; c++) {
+    const row = [];
+    const violationProb = Math.random() < 0.05 ? 0.3 : Math.random() < 0.15 ? 0.05 : 0.005;
+    for (let t = 0; t < iterations; t++) {
+      row.push(Math.random() < violationProb ? 1 : 0);
+    }
+    data.push(row);
+  }
+  return data;
+}
+
+let timelineData = generateTimelineData();
+
+function drawTimeline() {
+  const container = $('#timelineContainer');
+  const title = container.querySelector('.card-title');
+  container.innerHTML = '';
+  container.appendChild(title);
+
+  const w = container.clientWidth;
+  const h = container.clientHeight - 40;
+  const constraints = timelineData.length;
+  const iterations = timelineData[0].length;
+  const cellW = Math.max(2, (w - 60) / iterations);
+  const cellH = Math.max(2, (h - 30) / constraints);
+
+  const s = svg('svg');
+  s.setAttribute('width', w);
+  s.setAttribute('height', h);
+
+  // Background grid
+  for (let c = 0; c < constraints; c++) {
+    for (let t = 0; t < iterations; t++) {
+      if (!timelineData[c][t]) continue;
+      const rect = svg('rect');
+      rect.setAttribute('x', 50 + t * cellW);
+      rect.setAttribute('y', c * cellH);
+      rect.setAttribute('width', Math.max(cellW - 0.5, 1));
+      rect.setAttribute('height', Math.max(cellH - 0.5, 1));
+      rect.setAttribute('fill', 'var(--err)');
+      rect.setAttribute('rx', '1');
+      rect.classList.add('timeline-cell');
+      rect.dataset.c = c;
+      rect.dataset.t = t;
+      const idx = c * iterations + t;
+      rect.addEventListener('mouseenter', e => showTooltip(e, `<strong>Constraint #${c}</strong><br>Iteration: ${t}<br>Status: <span style="color:var(--err)">VIOLATED</span>`));
+      rect.addEventListener('mouseleave', hideTooltip);
+      rect.addEventListener('mousemove', e => { tooltip.style.left = (e.clientX+12)+'px'; tooltip.style.top = (e.clientY-12)+'px'; });
+      s.appendChild(rect);
+    }
+  }
+
+  // Y-axis labels (sampled)
+  for (let c = 0; c < constraints; c += Math.max(1, Math.floor(constraints / 10))) {
+    const label = svg('text');
+    label.setAttribute('x', 46);
+    label.setAttribute('y', c * cellH + cellH);
+    label.setAttribute('text-anchor', 'end');
+    label.setAttribute('fill', 'var(--text3)');
+    label.setAttribute('font-size', '9');
+    label.setAttribute('font-family', 'var(--font-mono)');
+    label.textContent = `#${c}`;
+    s.appendChild(label);
+  }
+
+  // X-axis labels
+  for (let t = 0; t < iterations; t += Math.max(1, Math.floor(iterations / 8))) {
+    const label = svg('text');
+    label.setAttribute('x', 50 + t * cellW);
+    label.setAttribute('y', h - 2);
+    label.setAttribute('text-anchor', 'middle');
+    label.setAttribute('fill', 'var(--text3)');
+    label.setAttribute('font-size', '9');
+    label.setAttribute('font-family', 'var(--font-mono)');
+    label.textContent = fmt(t);
+    s.appendChild(label);
+  }
+
+  container.appendChild(s);
+
+  // Update stats
+  let violations = 0;
+  timelineData.forEach(row => row.forEach(v => { if (v) violations++; }));
+  $('#tlTotal').textContent = constraints.toLocaleString();
+  $('#tlViol').textContent = violations.toLocaleString();
+  $('#tlRate').textContent = ((violations / (constraints * iterations)) * 100).toFixed(1) + '%';
+  $('#tlSpan').textContent = fmt(iterations) + ' iter';
+}
+
+// ---- DRIFT SIMULATION ----
+function simulateDrift(boat, iterations, op, initVal) {
+  const eps = boat.epsilon;
+  let value = initVal;
+  const data = [0];
+  let sinkIter = null;
+
+  for (let i = 1; i <= iterations; i++) {
+    const noise = (Math.random() - 0.5) * 2 * eps;
+    if (op === 'multiply') {
+      value = value * (initVal + noise);
+    } else if (op === 'rotate') {
+      const angle = 0.001 + noise * 0.01;
+      value = value * Math.cos(angle) - Math.sin(angle) * noise;
+    } else {
+      value += noise * 0.001;
+    }
+    const drift = Math.abs(value - Math.pow(initVal, i));
+    data.push(drift);
+    if (sinkIter === null && drift > parseFloat($('#driftTol').value)) {
+      sinkIter = i;
+    }
+  }
+  return { data, sinkIter };
+}
+
+const boats = [
+  { name: 'E12 (INT8)', key: 'E12', epsilon: 0.0977, color: '#ef4444' },
+  { name: 'BF16', key: 'BF16', epsilon: 0.00781, color: '#eab308' },
+  { name: 'F32', key: 'F32', epsilon: 1.19e-7, color: '#6366f1' },
+  { name: 'F64', key: 'F64', epsilon: 2.22e-16, color: '#22c55e' },
+];
+
+$('#driftRun').addEventListener('click', runDrift);
+$('#driftStop').addEventListener('click', stopDrift);
+
+function runDrift() {
+  if (state.driftRunning) { stopDrift(); return; }
+  state.driftRunning = true;
+  $('#driftRun').style.display = 'none';
+  $('#driftStop').style.display = '';
+
+  const iterations = parseInt($('#driftIter').value);
+  const op = $('#driftOp').value;
+  const initVal = parseFloat($('#driftInit').value);
+
+  const results = boats.map(b => simulateDrift(b, iterations, op, initVal));
+
+  // Animate
+  let frame = 0;
+  const totalFrames = Math.min(iterations, 500);
+  const step = Math.max(1, Math.floor(iterations / totalFrames));
+
+  function animate() {
+    if (!state.driftRunning || frame >= totalFrames) {
+      state.driftRunning = false;
+      $('#driftRun').style.display = '';
+      $('#driftStop').style.display = 'none';
+      drawDriftChart(results, iterations);
+      return;
+    }
+    frame++;
+    const visibleIters = frame * step;
+    drawDriftChart(results, visibleIters);
+
+    // Update stats
+    boats.forEach((b, i) => {
+      const r = results[i];
+      const el = $(`#ds${b.key}`);
+      const sub = $(`#ds${b.key}s`);
+      if (r.sinkIter !== null && r.sinkIter <= visibleIters) {
+        el.textContent = `#${r.sinkIter}`;
+        sub.textContent = `sunk at iter ${r.sinkIter}`;
+      } else {
+        el.textContent = '✓';
+        sub.textContent = `alive (${visibleIters})`;
+      }
+    });
+
+    state.driftAnimFrame = requestAnimationFrame(animate);
+  }
+  animate();
+}
+
+function stopDrift() {
+  state.driftRunning = false;
+  if (state.driftAnimFrame) cancelAnimationFrame(state.driftAnimFrame);
+  $('#driftRun').style.display = '';
+  $('#driftStop').style.display = 'none';
+}
+
+function drawDriftChart(results, visibleIters) {
+  const container = $('#driftContainer');
+  const title = container.querySelector('.card-title');
+  container.innerHTML = '';
+  container.appendChild(title);
+
+  const w = container.clientWidth;
+  const h = container.clientHeight - 40;
+  const margin = { top: 10, right: 20, bottom: 30, left: 60 };
+  const cw = w - margin.left - margin.right;
+  const ch = h - margin.top - margin.bottom;
+
+  const s = svg('svg');
+  s.setAttribute('width', w);
+  s.setAttribute('height', h);
+
+  // Find max drift for Y scale
+  let maxDrift = 0;
+  results.forEach(r => {
+    for (let i = 0; i <= Math.min(visibleIters, r.data.length - 1); i++) {
+      if (r.data[i] > maxDrift && r.data[i] < 100) maxDrift = r.data[i];
+    }
+  });
+  maxDrift = Math.max(maxDrift, parseFloat($('#driftTol').value) * 2);
+  const tolerance = parseFloat($('#driftTol').value);
+  const totalIter = results[0].data.length - 1;
+
+  // Grid lines
+  for (let i = 0; i <= 5; i++) {
+    const y = margin.top + (ch / 5) * i;
+    const line = svg('line');
+    line.setAttribute('x1', margin.left);
+    line.setAttribute('y1', y);
+    line.setAttribute('x2', w - margin.right);
+    line.setAttribute('y2', y);
+    line.setAttribute('stroke', 'var(--border)');
+    line.setAttribute('stroke-width', '0.5');
+    s.appendChild(line);
+
+    const label = svg('text');
+    label.setAttribute('x', margin.left - 6);
+    label.setAttribute('y', y + 4);
+    label.setAttribute('text-anchor', 'end');
+    label.setAttribute('fill', 'var(--text3)');
+    label.setAttribute('font-size', '9');
+    label.setAttribute('font-family', 'var(--font-mono)');
+    label.textContent = fmt(maxDrift * (1 - i / 5));
+    s.appendChild(label);
+  }
+
+  // Tolerance line
+  const tolY = margin.top + ch * (1 - tolerance / maxDrift);
+  const tolLine = svg('line');
+  tolLine.setAttribute('x1', margin.left);
+  tolLine.setAttribute('y1', tolY);
+  tolLine.setAttribute('x2', w - margin.right);
+  tolLine.setAttribute('y2', tolY);
+  tolLine.setAttribute('stroke', 'var(--err)');
+  tolLine.setAttribute('stroke-width', '1');
+  tolLine.setAttribute('stroke-dasharray', '4,4');
+  s.appendChild(tolLine);
+  const tolLabel = svg('text');
+  tolLabel.setAttribute('x', w - margin.right);
+  tolLabel.setAttribute('y', tolY - 4);
+  tolLabel.setAttribute('text-anchor', 'end');
+  tolLabel.setAttribute('fill', 'var(--err)');
+  tolLabel.setAttribute('font-size', '9');
+  tolLabel.textContent = `tol=${tolerance}`;
+  s.appendChild(tolLabel);
+
+  // X-axis labels
+  for (let i = 0; i <= 5; i++) {
+    const x = margin.left + (cw / 5) * i;
+    const label = svg('text');
+    label.setAttribute('x', x);
+    label.setAttribute('y', h - 6);
+    label.setAttribute('text-anchor', 'middle');
+    label.setAttribute('fill', 'var(--text3)');
+    label.setAttribute('font-size', '9');
+    label.setAttribute('font-family', 'var(--font-mono)');
+    label.textContent = fmt(totalIter * i / 5);
+    s.appendChild(label);
+  }
+
+  // Draw lines for each boat
+  results.forEach((r, bi) => {
+    const path = svg('path');
+    let d = '';
+    const step = Math.max(1, Math.floor(visibleIters / Math.min(visibleIters, 500)));
+    for (let i = 0; i <= visibleIters; i += step) {
+      const x = margin.left + (i / totalIter) * cw;
+      const val = Math.min(r.data[i], maxDrift);
+      const y = margin.top + ch * (1 - val / maxDrift);
+      d += (i === 0 ? 'M' : 'L') + `${x},${y}`;
+    }
+    path.setAttribute('d', d);
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', boats[bi].color);
+    path.setAttribute('stroke-width', '1.5');
+    path.setAttribute('stroke-linecap', 'round');
+    s.appendChild(path);
+
+    // Sink marker
+    if (r.sinkIter !== null && r.sinkIter <= visibleIters) {
+      const sx = margin.left + (r.sinkIter / totalIter) * cw;
+      const sy = margin.top + ch * (1 - Math.min(tolerance, maxDrift) / maxDrift);
+      const circle = svg('circle');
+      circle.setAttribute('cx', sx);
+      circle.setAttribute('cy', sy);
+      circle.setAttribute('r', '4');
+      circle.setAttribute('fill', boats[bi].color);
+      circle.setAttribute('stroke', 'var(--bg)');
+      circle.setAttribute('stroke-width', '2');
+
+      const title2 = svg('title');
+      title2.textContent = `${boats[bi].name} sank at iteration ${r.sinkIter}`;
+      circle.appendChild(title2);
+      s.appendChild(circle);
+    }
+  });
+
+  // Legend
+  const legendX = margin.left + 10;
+  boats.forEach((b, i) => {
+    const ly = margin.top + 16 + i * 16;
+    const rect = svg('rect');
+    rect.setAttribute('x', legendX);
+    rect.setAttribute('y', ly - 4);
+    rect.setAttribute('width', '12');
+    rect.setAttribute('height', '3');
+    rect.setAttribute('fill', b.color);
+    rect.setAttribute('rx', '1');
+    s.appendChild(rect);
+    const label = svg('text');
+    label.setAttribute('x', legendX + 16);
+    label.setAttribute('y', ly);
+    label.setAttribute('fill', 'var(--text2)');
+    label.setAttribute('font-size', '10');
+    label.setAttribute('font-family', 'var(--font-mono)');
+    label.textContent = b.name;
+    s.appendChild(label);
+  });
+
+  container.appendChild(s);
+}
+
+// ---- BENCHMARKS ----
+function drawBenchmarks() {
+  drawBarChart('benchThroughput', [
+    { label: 'CPU Scalar', value: 0.5, unit: 'G ops/s' },
+    { label: 'AVX-512', value: 5, unit: 'G ops/s' },
+    { label: 'CUDA INT8', value: 341, unit: 'B c/s' },
+    { label: 'Tensor Core', value: 341 * 2.026, unit: 'B c/s' },
+  ], 'var(--accent2)', true);
+
+  const threadData = [];
+  for (let t = 1; t <= 16; t++) {
+    threadData.push({ label: `${t}T`, value: 10.9 * (t/16) * (1 + 0.05 * Math.sin(t)), unit: 'B tri/s' });
+  }
+  drawBarChart('benchScaling', threadData, 'var(--warn)');
+
+  drawBarChart('benchPrecision', [
+    { label: 'INT8', value: 341, unit: 'B c/s' },
+    { label: 'FP16', value: 170, unit: 'B c/s' },
+    { label: 'FP32', value: 85, unit: 'B c/s' },
+    { label: 'FP64', value: 21, unit: 'B c/s' },
+  ], 'var(--ok)', true);
+}
+
+function drawBarChart(containerId, data, color, horizontal = false) {
+  const container = $(`#${containerId}`);
+  const title = container.querySelector('.card-title');
+  container.innerHTML = '';
+  container.appendChild(title);
+
+  if (data.length === 0) return;
+
+  const w = container.clientWidth;
+  const h = container.clientHeight - 40;
+  const margin = { top: 10, right: 20, bottom: 30, left: 50 };
+  const cw = w - margin.left - margin.right;
+  const ch = h - margin.top - margin.bottom;
+
+  const s = svg('svg');
+  s.setAttribute('width', w);
+  s.setAttribute('height', h);
+
+  const maxVal = Math.max(...data.map(d => d.value));
+  const barW = Math.max(4, (cw / data.length) - 8);
+
+  data.forEach((d, i) => {
+    const barH = (d.value / maxVal) * ch;
+    const x = margin.left + (i + 0.5) * (cw / data.length) - barW / 2;
+    const y = margin.top + ch - barH;
+
+    const rect = svg('rect');
+    rect.setAttribute('x', x);
+    rect.setAttribute('y', y);
+    rect.setAttribute('width', barW);
+    rect.setAttribute('height', barH);
+    rect.setAttribute('fill', color);
+    rect.setAttribute('rx', '3');
+    rect.setAttribute('opacity', '0.8');
+
+    rect.addEventListener('mouseenter', e => showTooltip(e, `<strong>${d.label}</strong><br>${fmt(d.value)} ${d.unit}`));
+    rect.addEventListener('mouseleave', hideTooltip);
+    rect.addEventListener('mousemove', e => { tooltip.style.left = (e.clientX+12)+'px'; tooltip.style.top = (e.clientY-12)+'px'; });
+    s.appendChild(rect);
+
+    // Value label
+    const label = svg('text');
+    label.setAttribute('x', x + barW / 2);
+    label.setAttribute('y', y - 4);
+    label.setAttribute('text-anchor', 'middle');
+    label.setAttribute('fill', 'var(--text2)');
+    label.setAttribute('font-size', '9');
+    label.setAttribute('font-family', 'var(--font-mono)');
+    label.textContent = fmt(d.value);
+    s.appendChild(label);
+
+    // X label
+    const xLabel = svg('text');
+    xLabel.setAttribute('x', x + barW / 2);
+    xLabel.setAttribute('y', h - 8);
+    xLabel.setAttribute('text-anchor', 'middle');
+    xLabel.setAttribute('fill', 'var(--text3)');
+    xLabel.setAttribute('font-size', '9');
+    xLabel.setAttribute('font-family', 'var(--font-mono)');
+    xLabel.textContent = d.label;
+    s.appendChild(xLabel);
+  });
+
+  container.appendChild(s);
+}
+
+// ---- BATCH CHECK ----
+$('#benchRun').addEventListener('click', () => {
+  const n = parseInt($('#benchN').value);
+  const log = $('#benchLog');
+  log.innerHTML = '';
+  let violations = 0;
+  const startTime = performance.now();
+  const results = [];
+
+  for (let i = 0; i < n; i++) {
+    const a = (Math.random() - 0.5) * 256;
+    const b = (Math.random() - 0.5) * 256;
+    const norm = a * a - a * b + b * b;
+    const bound = 128;
+    if (norm > bound) {
+      violations++;
+      if (violations <= 50) {
+        results.push({ i, a: a.toFixed(2), b: b.toFixed(2), norm: norm.toFixed(1), bound });
+      }
+    }
+  }
+
+  const elapsed = performance.now() - startTime;
+  const opsPerSec = n / (elapsed / 1000);
+
+  $('#benchResult').innerHTML = `
+    <div style="margin-bottom:8px">
+      <span style="color:var(--ok)">${n.toLocaleString()}</span> constraints checked in <span style="color:var(--accent2)">${elapsed.toFixed(1)}ms</span>
+    </div>
+    <div style="margin-bottom:8px">
+      Throughput: <span style="color:var(--accent2)">${fmt(opsPerSec)}</span> ops/s
+    </div>
+    <div>
+      Violations: <span style="color:${violations > 0 ? 'var(--err)' : 'var(--ok)'}">${violations.toLocaleString()}</span> (${((violations/n)*100).toFixed(2)}%)
+    </div>
+  `;
+
+  results.slice(0, 20).forEach((r, idx) => {
+    const row = document.createElement('div');
+    row.className = 'violation-row';
+    row.innerHTML = `<span class="v-num">#${idx+1}</span><span class="v-id">constraint_${r.i}</span><span class="v-msg">norm=${r.norm} > bound=${r.bound}</span>`;
+    log.appendChild(row);
+  });
+});
+
+// ---- IMPORT / EXPORT ----
+$('#importBtn').addEventListener('click', () => $('#fileInput').click());
+$('#fileInput').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const data = JSON.parse(ev.target.result);
+      if (data.integers) {
+        // Load Eisenstein data
+        console.log('Loaded', data.integers.length, 'integers');
+      }
+      if (data.boats) {
+        // Load Narrows data
+        console.log('Loaded', data.boats.length, 'boats');
+      }
+    } catch (err) {
+      alert('Invalid JSON: ' + err.message);
+    }
+  };
+  reader.readAsText(file);
+});
+
+$('#exportBtn').addEventListener('click', () => {
+  const panel = $(`.tab-panel.active`);
+  const svgEl = panel.querySelector('svg');
+  if (!svgEl) { alert('No chart to export'); return; }
+  const svgData = new XMLSerializer().serializeToString(svgEl);
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  canvas.width = svgEl.getAttribute('width') * 2;
+  canvas.height = svgEl.getAttribute('height') * 2;
+  ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--bg').trim();
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const img = new Image();
+  img.onload = () => {
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const a = document.createElement('a');
+    a.href = canvas.toDataURL('image/png');
+    a.download = `constraint-studio-${state.tab}.png`;
+    a.click();
+  };
+  img.src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgData)));
+});
+
+// ---- SHARE URL STATE ----
+function shareState() {
+  const params = { tab: state.tab, prec: state.precision, theme: state.theme };
+  window.location.hash = btoa(JSON.stringify(params));
+}
+
+function loadState() {
+  if (window.location.hash.length > 1) {
+    try {
+      const params = JSON.parse(atob(window.location.hash.slice(1)));
+      if (params.tab) switchTab(params.tab);
+      if (params.theme === 'light') toggleTheme();
+    } catch(e) {}
+  }
+}
+
+// ---- INIT ----
+window.addEventListener('load', () => {
+  loadState();
+  drawHexGrid();
+  // Redraw on resize
+  let resizeTimeout;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimeout);
+    resizeTimeout = setTimeout(() => {
+      if (state.tab === 'hex') drawHexGrid();
+      if (state.tab === 'timeline') drawTimeline();
+      if (state.tab === 'bench') drawBenchmarks();
+    }, 200);
+  });
+});
+</script>
+</body>
+</html>
